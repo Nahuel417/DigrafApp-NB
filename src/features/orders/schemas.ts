@@ -33,6 +33,7 @@ const legacyOptionsSchema = z.object({
 const orderLineSchema = z.object({
   position: z.number().int().nonnegative(),
   line_type: z.enum(["individual", "set", "premium_set", "flag", "bag", "shield"]),
+  name: z.string().trim().max(200, "El nombre del renglón no puede superar los 200 caracteres.").nullable().optional(),
   product_id: z.string().uuid().optional(),
   quantity: z.number().int().positive(),
   color: z.string().max(100).nullable().optional(),

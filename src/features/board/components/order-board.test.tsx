@@ -145,7 +145,7 @@ describe("order board bulk lifecycle actions", () => {
     render(<OrderBoard canConfirmPayment={false} canCreateOrders={false} canManageOrderLifecycle initialColumns={[{ ...columns[0], orders: [order, laterOrder] }, columns[1], columns[2]]} />);
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Seleccionar PED-000007" }));
-    fireEvent.click(screen.getByText("Entrega", { exact: true }));
+    fireEvent.click(screen.getByText("Filtros", { exact: true }));
     fireEvent.change(screen.getByLabelText("Desde"), { target: { value: "2026-08-14" } });
     expect(screen.getByRole("button", { name: "Vista rápida de PED-000008" })).toBeTruthy();
     expect(screen.queryByRole("group", { name: "Acciones para pedidos seleccionados" })).toBeNull();
@@ -531,7 +531,7 @@ describe("order labels", () => {
     const urgentOrder = { ...order, id: "77777777-7777-4777-8777-777777777777", publicNumber: 8, customerName: "Urgente", label: "urgent" as const };
     render(<OrderBoard canConfirmPayment={false} canCreateOrders={false} initialColumns={[{ ...columns[0], orders: [order, urgentOrder] }, columns[1], columns[2]]} />);
 
-    fireEvent.click(screen.getByText("Etiqueta", { exact: true }));
+    fireEvent.click(screen.getByText("Filtros", { exact: true }));
     fireEvent.click(screen.getByRole("combobox", { name: "Filtrar pedidos por etiqueta" }));
     fireEvent.click(screen.getByRole("option", { name: "Urgente" }));
 
@@ -547,7 +547,7 @@ describe("order labels", () => {
     const laterOrder = { ...order, id: "88888888-8888-4888-8888-888888888888", publicNumber: 9, customerName: "Fecha posterior", promisedDeliveryDate: "2026-08-20" };
     render(<OrderBoard canConfirmPayment={false} canCreateOrders={false} initialColumns={[{ ...columns[0], orders: [order, laterOrder] }, columns[1], columns[2]]} />);
 
-    fireEvent.click(screen.getByText("Entrega", { exact: true }));
+    fireEvent.click(screen.getByText("Filtros", { exact: true }));
     fireEvent.change(screen.getByLabelText("Desde"), { target: { value: "2026-08-14" } });
     fireEvent.change(screen.getByLabelText("Hasta"), { target: { value: "2026-08-20" } });
 
@@ -559,10 +559,45 @@ describe("order labels", () => {
     expect(screen.getByTestId("board-count").textContent).toContain("2 pedidos en seguimiento");
   });
 
+  it("filters by fabric and only offers fabrics present in the filtered results", () => {
+    const piqueOrder = { ...order, fabrics: [{ id: "fabric-pique", name: "Piqué" }] };
+    const laterOrder = { ...order, id: "99999999-9999-4999-8999-999999999999", publicNumber: 9, customerName: "Lino", promisedDeliveryDate: "2026-08-20", fabrics: [{ id: "fabric-lino", name: "Lino" }] };
+    render(<OrderBoard canConfirmPayment={false} canCreateOrders={false} initialColumns={[{ ...columns[0], orders: [piqueOrder, laterOrder] }, columns[1], columns[2]]} />);
+
+    fireEvent.click(screen.getByText("Filtros", { exact: true }));
+    fireEvent.change(screen.getByLabelText("Desde"), { target: { value: "2026-08-14" } });
+    fireEvent.click(screen.getByRole("combobox", { name: "Filtrar pedidos por tela" }));
+
+    expect(screen.getByRole("option", { name: "Lino" })).toBeTruthy();
+    expect(screen.queryByRole("option", { name: "Piqué" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("option", { name: "Lino" }));
+    expect(screen.getByTestId("board-count").textContent).toContain("1 pedido en seguimiento");
+    expect(screen.getByRole("link", { name: "Lino" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Equipo M11" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Limpiar filtros" }));
+    expect(screen.getByTestId("board-count").textContent).toContain("2 pedidos en seguimiento");
+  });
+
+  it("closes the filter panel when clicking outside it", () => {
+    render(<OrderBoard canConfirmPayment={false} canCreateOrders={false} initialColumns={columns} initialSearch="Equipo" />);
+    const toggle = screen.getByRole("button", { name: /Filtros/ });
+    const panel = document.getElementById("board-filters-panel");
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(panel?.getAttribute("aria-hidden")).toBe("false");
+
+    fireEvent.pointerDown(document.body);
+
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(panel?.getAttribute("aria-hidden")).toBe("true");
+    expect(panel?.hasAttribute("inert")).toBe(true);
+  });
+
   it("keeps the linked date bounds and labels on the shared delivery calendar fields", () => {
     render(<OrderBoard canConfirmPayment={false} canCreateOrders={false} initialColumns={columns} />);
 
-    fireEvent.click(screen.getByText("Entrega", { exact: true }));
+    fireEvent.click(screen.getByText("Filtros", { exact: true }));
     fireEvent.change(screen.getByLabelText("Desde"), { target: { value: "2026-08-14" } });
     fireEvent.change(screen.getByLabelText("Hasta"), { target: { value: "2026-08-20" } });
 

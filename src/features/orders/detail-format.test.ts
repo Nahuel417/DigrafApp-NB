@@ -40,6 +40,10 @@ describe("order detail formatting", () => {
     expect(operationalHistoryDetails(details)).toEqual(["Se actualizó la cantidad", "Se actualizaron las especificaciones"]);
   });
 
+  it("labels a line name change in the order history", () => {
+    expect(operationalHistoryDetails({ version: 1, changes: [{ field: "line_name" }] })).toEqual(["Se cambió el nombre de un renglón"]);
+  });
+
   it("prefers a stage snapshot and falls back to the current name for legacy events", () => {
     expect(timelineStageName("Diseño original", "Diseño actual")).toBe("Diseño original");
     expect(timelineStageName(null, "Diseño actual")).toBe("Diseño actual");
@@ -54,7 +58,7 @@ describe("order detail formatting", () => {
     const shieldA = crypto.randomUUID();
     const shieldB = crypto.randomUUID();
     const line: OrderDetailLine = {
-      id: crypto.randomUUID(), position: 0, lineType: "individual", productId: crypto.randomUUID(), productName: "Remera", quantity: 2, color: null,
+      id: crypto.randomUUID(), position: 0, lineType: "individual", name: null, productId: crypto.randomUUID(), productName: "Remera", quantity: 2, color: null,
       configurationSnapshot: { options: [], legacy_options: { fabric: { id: crypto.randomUUID(), name: "Jersey" }, extras: [{ id: crypto.randomUUID(), name: "Bolsillo" }] } },
       shieldNames: ["Escudo A", "Escudo B"], shieldProductIds: [shieldA, shieldB],
     };
