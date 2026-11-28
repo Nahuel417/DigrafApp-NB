@@ -37,6 +37,7 @@ function line(configurationSnapshot: Record<string, unknown>): OrderDetailLine {
     configurationSnapshot,
     id: crypto.randomUUID(),
     lineType: "individual",
+    name: null,
     position: 0,
     productId,
     productName: "Remera deportiva",

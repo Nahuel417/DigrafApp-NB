@@ -16,6 +16,7 @@ vi.mock("react", async () => {
 });
 
 vi.mock("@/hooks/use-mutation-toast", () => ({ useMutationToast: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/lib/supabase/browser", () => ({
   createClient: () => ({ storage: { from: () => ({ upload: imageMocks.upload }) } }),
 }));

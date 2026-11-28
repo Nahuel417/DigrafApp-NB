@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { OrderLineEditor } from "./order-line-editor";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 const catalogs = {
   garments: [
@@ -37,6 +39,28 @@ describe("OrderLineEditor", () => {
     expect(payload).toHaveLength(2);
     expect(payload[0]?.quantity).toBe(3);
     expect(payload.map((line) => line.position)).toEqual([0, 1]);
+  });
+
+  it("serializes an editable line name used to distinguish rows", () => {
+    const { container } = render(<OrderLineEditor catalogs={catalogs} />);
+    fireEvent.click(screen.getByRole("button", { name: "Editar nombre del renglón 1" }));
+    fireEvent.change(screen.getByLabelText("Nombre del renglón 1"), { target: { value: "  Conjunto adulto  " } });
+    fireEvent.blur(screen.getByLabelText("Nombre del renglón 1"));
+
+    expect(screen.getByText("Conjunto adulto")).toBeTruthy();
+    expect(screen.getByText("Ocultar detalle")).toBeTruthy();
+    const payload = JSON.parse(container.querySelector('input[name="lines"]')?.getAttribute("value") ?? "[]") as Array<{ name: string | null }>;
+    expect(payload[0]?.name).toBe("Conjunto adulto");
+  });
+
+  it("applies a name saved from another tab without resetting the other line fields", () => {
+    const initialLine = { line_id: "11111111-1111-4111-8111-111111111111", position: 0, line_type: "individual" as const, name: "Nombre viejo", quantity: 2, color: "Azul" };
+    const { container, rerender } = render(<OrderLineEditor catalogs={catalogs} initialLines={[initialLine]} lineNames={[{ id: initialLine.line_id, name: "Nombre viejo" }]} />);
+    rerender(<OrderLineEditor catalogs={catalogs} initialLines={[initialLine]} lineNames={[{ id: initialLine.line_id, name: "Nombre nuevo" }]} />);
+
+    expect(screen.getByText("Nombre nuevo")).toBeTruthy();
+    const payload = JSON.parse(container.querySelector('input[name="lines"]')?.getAttribute("value") ?? "[]") as Array<{ name: string | null; quantity: number; color: string | null }>;
+    expect(payload[0]).toMatchObject({ name: "Nombre nuevo", quantity: 2, color: "Azul" });
   });
 
   it("serializes multiple shields on one line", () => {
