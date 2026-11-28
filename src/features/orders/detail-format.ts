@@ -136,15 +136,17 @@ function legacyOptions(value: unknown): LegacyLineOptions {
   };
 }
 
-export function orderLinesForEdit(lines: OrderDetail["lines"]): OrderLineInput[] {
+export function orderLinesForEdit(lines: OrderDetail["lines"]): Array<OrderLineInput & { line_id: string }> {
   return lines.map((line) => {
     const configuration = line.configurationSnapshot;
     if (line.lineType === "set") {
       const upper = isRecord(configuration.upper) ? configuration.upper : null;
       const lower = isRecord(configuration.lower) ? configuration.lower : null;
       return {
+        line_id: line.id,
         position: line.position,
         line_type: "set",
+        name: line.name ?? undefined,
         quantity: line.quantity,
         color: line.color,
          configuration: {
@@ -156,8 +158,10 @@ export function orderLinesForEdit(lines: OrderDetail["lines"]): OrderLineInput[]
       };
     }
     return {
+      line_id: line.id,
       position: line.position,
       line_type: line.lineType,
+      name: line.name ?? undefined,
       product_id: line.productId ?? undefined,
       quantity: line.quantity,
        color: line.color,
@@ -188,6 +192,7 @@ function changeLabel(change: OperationalChange) {
     case "deposit_amount": return "Se actualizó el monto de seña";
     case "deposit_paid": return change.next === true ? "Se marcó la seña pagada" : "Se desmarcó la seña pagada";
     case "specifications": return "Se actualizaron las especificaciones";
+    case "line_name": return "Se cambió el nombre de un renglón";
     default: return "Se actualizó el pedido";
   }
 }

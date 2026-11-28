@@ -104,8 +104,8 @@ describe.skipIf(!url || !serviceRoleKey || !publishableKey)("PR 1A: order_lines,
   it("updates a new multi-line order through the update RPC and persists it", async () => {
     const idempotencyKey = `pr1a-${randomUUID()}`;
     const lines = [
-      { position: 0, line_type: "individual", product_id: productIds[0], quantity: 12, color: "Azul", options: [], configuration: { legacy_options: { neckline_id: catalogItemIds[1], upper_pattern_id: catalogItemIds[2], fabric_id: catalogItemIds[3], extra_ids: [] } } },
-      { position: 1, line_type: "flag", product_id: productIds[1], quantity: 2, color: "Rojo", options: [] },
+      { position: 0, line_type: "individual", name: "  Remera adulto  ", product_id: productIds[0], quantity: 12, color: "Azul", options: [], configuration: { legacy_options: { neckline_id: catalogItemIds[1], upper_pattern_id: catalogItemIds[2], fabric_id: catalogItemIds[3], extra_ids: [] } } },
+      { position: 1, line_type: "flag", name: "Bandera infantil", product_id: productIds[1], quantity: 2, color: "Rojo", options: [] },
     ];
 
     const created = await client.rpc("create_order", {
@@ -175,11 +175,33 @@ describe.skipIf(!url || !serviceRoleKey || !publishableKey)("PR 1A: order_lines,
     expect(persisted.data).toMatchObject({ client_name: "Cliente PR1A editado", team_name: "Equipo PR1A editado", phone: "3515550001", dni: "98765432", description: "Actualizado PR1A" });
     const financials = await service.from("order_financials").select("total_amount, deposit_amount, deposit_paid").eq("order_id", orderId!).single();
     expect(financials.data).toEqual({ total_amount: 1500, deposit_amount: 300, deposit_paid: true });
-    const persistedLines = await service.from("order_lines").select("position, product_id, quantity, color").eq("order_id", orderId!).order("position");
+    const persistedLines = await service.from("order_lines").select("position, name, product_id, quantity, color").eq("order_id", orderId!).order("position");
     expect(persistedLines.data).toEqual([
-      { position: 0, product_id: productIds[0], quantity: 12, color: "Azul" },
-      { position: 1, product_id: productIds[1], quantity: 2, color: "Rojo" },
+      { position: 0, name: "Remera adulto", product_id: productIds[0], quantity: 12, color: "Azul" },
+      { position: 1, name: "Bandera infantil", product_id: productIds[1], quantity: 2, color: "Rojo" },
     ]);
+
+    const editableLine = await service.from("order_lines").select("id").eq("order_id", orderId!).eq("position", 1).single();
+    expect(editableLine.error).toBeNull();
+    const renamed = await attentionClient.rpc("update_order_line_name", {
+      p_order_id: orderId!,
+      p_line_id: editableLine.data!.id,
+      p_name: "  Bandera renombrada  ",
+      p_expected_updated_at: afterAttention.data!.updated_at,
+      p_idempotency_key: `pr1a-name-${randomUUID()}`,
+    });
+    expect(renamed.error).toBeNull();
+    expect(renamed.data?.[0]?.name).toBe("Bandera renombrada");
+    const employeeRename = await employeeClient.rpc("update_order_line_name", {
+      p_order_id: orderId!,
+      p_line_id: editableLine.data!.id,
+      p_name: "No permitido",
+      p_expected_updated_at: afterAttention.data!.updated_at,
+      p_idempotency_key: `pr1a-name-denied-${randomUUID()}`,
+    });
+    expect(employeeRename.error?.message).toContain("permiso");
+    const persistedName = await service.from("order_lines").select("name").eq("id", editableLine.data!.id).single();
+    expect(persistedName.data?.name).toBe("Bandera renombrada");
   });
 
   it("creates and updates a premium set line while preserving its internal type", async () => {

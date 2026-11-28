@@ -22,6 +22,16 @@ export const updateOrderDescriptionSchema = z.object({
 
 export type UpdateOrderDescriptionValues = z.infer<typeof updateOrderDescriptionSchema>;
 
+export const updateOrderLineNameSchema = z.object({
+  orderId: z.string().uuid("El pedido seleccionado no es válido."),
+  lineId: z.string().uuid("El renglón seleccionado no es válido."),
+  name: z.string().trim().max(200, "El nombre del renglón no puede superar los 200 caracteres."),
+  expectedUpdatedAt: z.string().datetime({ offset: true, message: "La versión del pedido no es válida." }),
+  idempotencyKey: z.string().trim().min(1, "La solicitud de edición no es válida.").max(200, "La solicitud de edición no es válida."),
+});
+
+export type UpdateOrderLineNameValues = z.infer<typeof updateOrderLineNameSchema>;
+
 export const createOrderCommentSchema = z.object({
   orderId: z.string().uuid("El pedido seleccionado no es válido."),
   body: z.string().trim().min(1, "El comentario debe tener al menos 1 carácter.").max(5000, "El comentario no puede superar los 5000 caracteres."),

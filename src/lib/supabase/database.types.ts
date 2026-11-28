@@ -677,14 +677,14 @@ isOneToOne: false
                   ]
                 },"order_lines": {
                   Row: {
-                    "color": string | null,"configuration": NonNullable<Json>,"created_at": string,"id": string,"line_type": Database["public"]['Enums']["order_line_type"],"order_id": string,"position": number,"product_id": string | null,"product_name_snapshot": string,"quantity": number,"updated_at": string
+                    "color": string | null,"configuration": NonNullable<Json>,"created_at": string,"id": string,"line_type": Database["public"]['Enums']["order_line_type"],"name": string | null,"order_id": string,"position": number,"product_id": string | null,"product_name_snapshot": string,"quantity": number,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "color"?: string | null,"configuration"?: NonNullable<Json>,"created_at"?: string,"id"?: string,"line_type": Database["public"]['Enums']["order_line_type"],"order_id": string,"position": number,"product_id"?: string | null,"product_name_snapshot": string,"quantity": number,"updated_at"?: string
+                    "color"?: string | null,"configuration"?: NonNullable<Json>,"created_at"?: string,"id"?: string,"line_type": Database["public"]['Enums']["order_line_type"],"name"?: string | null,"order_id": string,"position": number,"product_id"?: string | null,"product_name_snapshot": string,"quantity": number,"updated_at"?: string
                   }
                   Update: {
-                    "color"?: string | null,"configuration"?: NonNullable<Json>,"created_at"?: string,"id"?: string,"line_type"?: Database["public"]['Enums']["order_line_type"],"order_id"?: string,"position"?: number,"product_id"?: string | null,"product_name_snapshot"?: string,"quantity"?: number,"updated_at"?: string
+                    "color"?: string | null,"configuration"?: NonNullable<Json>,"created_at"?: string,"id"?: string,"line_type"?: Database["public"]['Enums']["order_line_type"],"name"?: string | null,"order_id"?: string,"position"?: number,"product_id"?: string | null,"product_name_snapshot"?: string,"quantity"?: number,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -1503,6 +1503,11 @@ isOneToOne: false
 "update_order_description":
 { Args: { "p_change_note": string,"p_description": string,"p_expected_updated_at": string,"p_idempotency_key": string,"p_order_id": string }; Returns: {
               "event_id": string,"order_id": string,"updated_at": string
+            }[]
+                           },
+"update_order_line_name":
+{ Args: { "p_expected_updated_at": string,"p_idempotency_key": string,"p_line_id": string,"p_name": string,"p_order_id": string }; Returns: {
+              "line_id": string,"name": string,"order_updated_at": string
             }[]
                            },
 "upsert_price_product":

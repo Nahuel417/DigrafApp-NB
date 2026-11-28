@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, BadgeDollarSign, CalendarDays, CheckCircle2, ClipboardList, FileDown, History, Info, Package, PencilLine, Phone, Scissors, Sparkles, UserRound, UsersRound, type LucideIcon } from "lucide-react";
+import { ArrowLeft, BadgeDollarSign, CalendarDays, CheckCircle2, ChevronDown, ClipboardList, FileDown, History, Info, Package, PencilLine, Phone, Scissors, Sparkles, UserRound, UsersRound, type LucideIcon } from "lucide-react";
 
 import { requireActiveProfile } from "@/lib/auth/guards";
 import { canArchiveDeliveredOrder, canEditOrderDescription, canEditOrderSensitive, canManageOrderDesignImages, canManageOrderLifecycle, canOperateCash, canPurgeCancelledOrder, canReadOrderFinancials } from "@/lib/auth/permissions";
@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { CreateCommentForm, CommentList, Timeline, EditableDescription } from "@/features/orders/components/order-detail-panels";
 import { OrderEditForm } from "@/features/orders/components/order-edit-form";
+import { EditableLineName } from "@/features/orders/components/editable-line-name";
 import { OrderDetailTabList, OrderDetailTabPanel, OrderDetailTabs } from "@/features/orders/components/order-detail-tabs";
 import { OrderDesignImagePanel } from "@/features/orders/components/order-design-image-panel";
 import { OrderSpecifications } from "@/features/orders/components/order-specifications";
@@ -138,15 +139,19 @@ export default async function OrderDetailPage({ params, searchParams }: { params
                 <DetailSectionHeader hint="Piezas, materiales y opciones del trabajo." icon={Scissors} title="Especificaciones" />
                 <dl className="mt-5 flex min-w-0 flex-col gap-3">
                   {order.lines.map((line) => (
-                    <div className="min-w-0 rounded-xl border border-border bg-surface-muted/50 p-4" key={line.id}>
-                      <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <p className="font-mono text-[11px] tracking-data text-muted-foreground">Renglón {line.position + 1}</p>
-                          <p className="mt-1 break-words text-sm font-medium">{line.productName}</p>
+                    <div className="min-w-0" key={line.id}>
+                      <details className="group/order-line min-w-0 overflow-hidden rounded-xl border border-border bg-surface-muted/50" open>
+                        <summary className="flex cursor-pointer list-none flex-wrap items-start justify-between gap-3 p-4 outline-none transition-colors hover:bg-surface-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset [&::-webkit-details-marker]:hidden">
+                          <div className="min-w-0 flex-1">
+                            <p className="font-mono text-[11px] tracking-data text-muted-foreground">Renglón {line.position + 1}</p>
+                            <EditableLineName expectedUpdatedAt={order.updatedAt} fallback={line.productName} lineId={line.id} name={line.name} orderId={order.id} position={line.position} readOnly={isReadOnly || !canEditSensitive} />
+                          </div>
+                          <span className="flex shrink-0 items-center gap-2 font-mono text-xs text-muted-foreground">{line.quantity} {line.quantity === 1 ? "unidad" : "unidades"}<ChevronDown aria-hidden="true" className="size-3.5 transition-transform duration-150 group-open/order-line:rotate-180 motion-reduce:transition-none" /></span>
+                        </summary>
+                        <div className="border-t border-border px-4 pb-4">
+                          <OrderSpecifications catalogs={catalogs} line={line} selections={selections} />
                         </div>
-                        <span className="shrink-0 font-mono text-xs text-muted-foreground">{line.quantity} unidades</span>
-                      </div>
-                      <OrderSpecifications catalogs={catalogs} line={line} selections={selections} />
+                      </details>
                     </div>
                   ))}
                   {order.lines.length === 0 ? selections.map((selection) => (

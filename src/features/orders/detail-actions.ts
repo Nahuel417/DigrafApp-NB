@@ -8,7 +8,7 @@ import { canEditOrderDescription, canEditOrderSensitive } from "@/lib/auth/permi
 import type { Database } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
 
-import { createOrderCommentSchema, updateOrderDescriptionSchema, updateOrderSchema } from "./detail-schemas";
+import { createOrderCommentSchema, updateOrderDescriptionSchema, updateOrderLineNameSchema, updateOrderSchema } from "./detail-schemas";
 
 export type UpdateOrderActionState = MutationState & {
   updatedOrder?: {
@@ -21,6 +21,17 @@ export type UpdateOrderDescriptionActionState = MutationState & {
   updatedOrder?: {
     id: string;
     updatedAt: string;
+  };
+};
+
+export type UpdateOrderLineNameActionState = MutationState & {
+  updatedOrder?: {
+    id: string;
+    updatedAt: string;
+  };
+  line?: {
+    id: string;
+    name: string | null;
   };
 };
 
@@ -60,6 +71,9 @@ function updateOrderErrorMessage(message: string) {
     "El pedido seleccionado no existe.",
     "El pedido cambió en otra sesión. Actualizalo e intentá nuevamente.",
     "La clave de idempotencia ya fue utilizada para otra edición.",
+    "El nombre del renglón no puede superar los 200 caracteres.",
+    "El renglón seleccionado no existe.",
+    "El pedido está archivado o anulado y no se puede editar.",
     "Los importes del pedido no están disponibles.",
   ];
 
@@ -152,6 +166,45 @@ export async function updateOrderDescriptionAction(
   return {
     ...mutationResult("success", "Descripción actualizada."),
     updatedOrder: { id: updatedOrder.order_id, updatedAt: updatedOrder.updated_at },
+  };
+}
+
+export async function updateOrderLineNameAction(
+  _previous: UpdateOrderLineNameActionState,
+  formData: FormData,
+): Promise<UpdateOrderLineNameActionState> {
+  const parsed = updateOrderLineNameSchema.safeParse(Object.fromEntries(formData.entries()));
+  if (!parsed.success) {
+    return mutationResult("error", parsed.error.issues[0]?.message ?? "Revisá el nombre del renglón.", parsed.error.flatten().fieldErrors);
+  }
+
+  const profile = await getCurrentProfile();
+  if (!profile || !profile.isActive || profile.mustChangePassword || !canEditOrderSensitive(profile.role)) {
+    return mutationResult("error", "No tenés permiso para editar el nombre del renglón.");
+  }
+
+  const data = parsed.data;
+  const supabase = await createClient();
+  const { data: result, error } = await supabase.rpc("update_order_line_name", {
+    p_order_id: data.orderId,
+    p_line_id: data.lineId,
+    p_name: data.name,
+    p_expected_updated_at: data.expectedUpdatedAt,
+    p_idempotency_key: data.idempotencyKey,
+  });
+
+  if (error) {
+    return mutationResult("error", updateOrderErrorMessage(error.message));
+  }
+
+  const updatedLine = result?.[0];
+  if (!updatedLine) return mutationResult("error", "La actualización no devolvió un resultado válido.");
+
+  revalidatePath(`/orders/${data.orderId}`);
+  return {
+    ...mutationResult("success", "Nombre del renglón actualizado."),
+    updatedOrder: { id: data.orderId, updatedAt: updatedLine.order_updated_at },
+    line: { id: updatedLine.line_id, name: updatedLine.name },
   };
 }
 
