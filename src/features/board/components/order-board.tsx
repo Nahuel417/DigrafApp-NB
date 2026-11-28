@@ -18,7 +18,7 @@ import {
     type DragStartEvent,
     type CollisionDetection,
 } from '@dnd-kit/core';
-import { AlertCircle, ArrowRight, ArrowUpRight, CalendarDays, ChevronDown, CircleCheck, Eye, FileText, Flag, GripVertical, Package, PackageOpen, Search, Shirt, ShoppingBag, Tag } from 'lucide-react';
+import { AlertCircle, ArrowRight, ArrowUpRight, CalendarDays, ChevronDown, CircleCheck, Eye, FileText, Filter, Flag, GripVertical, Package, PackageOpen, Shirt, ShoppingBag, Tag } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 
@@ -72,12 +72,15 @@ type PaymentRequest = { order: BoardOrder; source: MoveSource; method: MovementM
 type LabelFilter = OrderLabel | 'all' | 'none';
 type StageOption = Pick<BoardColumn, 'id' | 'code' | 'name'>;
 const SUCCESS_FEEDBACK_DURATION = 4000;
+const ALL_FABRICS = 'all';
+const selectContentMotionClass = 'duration-150 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 motion-reduce:animate-none';
 
-function matchesBoardFilters(order: BoardOrder, labelFilter: LabelFilter, deliveryFrom: string, deliveryTo: string) {
+function matchesBoardFilters(order: BoardOrder, labelFilter: LabelFilter, deliveryFrom: string, deliveryTo: string, fabricFilter: string) {
     const matchesLabel = labelFilter === 'all' || (labelFilter === 'none' ? order.label === null : order.label === labelFilter);
     const hasInvalidDeliveryRange = Boolean(deliveryFrom && deliveryTo && deliveryFrom > deliveryTo);
     const matchesDelivery = hasInvalidDeliveryRange || (!deliveryFrom || order.promisedDeliveryDate >= deliveryFrom) && (!deliveryTo || order.promisedDeliveryDate <= deliveryTo);
-    return matchesLabel && matchesDelivery;
+    const matchesFabric = fabricFilter === ALL_FABRICS || (order.fabrics ?? []).some((fabric) => fabric.id === fabricFilter);
+    return matchesLabel && matchesDelivery && matchesFabric;
 }
 
 function OrderLabelBadge({ label }: { label: OrderLabel | null }) {
@@ -447,6 +450,9 @@ export function OrderBoard({
     const [labelFilter, setLabelFilter] = useState<LabelFilter>('all');
     const [deliveryFrom, setDeliveryFrom] = useState('');
     const [deliveryTo, setDeliveryTo] = useState('');
+    const [fabricFilter, setFabricFilter] = useState(ALL_FABRICS);
+    const [filtersOpen, setFiltersOpen] = useState(Boolean(initialSearch));
+    const filtersRef = useRef<HTMLDivElement>(null);
     const [isQuickViewPending, startQuickViewTransition] = useTransition();
     const quickViewTriggerRef = useRef<HTMLButtonElement | null>(null);
     const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }), useSensor(KeyboardSensor));
@@ -483,6 +489,18 @@ export function OrderBoard({
         mediaQuery.addEventListener('change', updateMobileState);
         return () => mediaQuery.removeEventListener('change', updateMobileState);
     }, []);
+
+    useEffect(() => {
+        if (!filtersOpen) return;
+        function closeOnOutsidePointer(event: PointerEvent) {
+            const target = event.target;
+            if (!(target instanceof Node) || filtersRef.current?.contains(target)) return;
+            if (target instanceof Element && target.closest("[data-radix-popper-content-wrapper]")) return;
+            setFiltersOpen(false);
+        }
+        document.addEventListener("pointerdown", closeOnOutsidePointer);
+        return () => document.removeEventListener("pointerdown", closeOnOutsidePointer);
+    }, [filtersOpen]);
 
     const stageName = useCallback((stageId: string) => stagesById.get(stageId)?.name ?? 'la etapa seleccionada', [stagesById]);
 
@@ -545,13 +563,13 @@ export function OrderBoard({
     }
 
     function clearFilters() {
-        applyBoardFilters('all', '', '');
+        applyBoardFilters('all', '', '', ALL_FABRICS);
         if (initialSearch.trim()) window.location.assign('/orders');
     }
 
-    function applyBoardFilters(nextLabelFilter: LabelFilter, nextDeliveryFrom: string, nextDeliveryTo: string) {
+    function applyBoardFilters(nextLabelFilter: LabelFilter, nextDeliveryFrom: string, nextDeliveryTo: string, nextFabricFilter: string) {
         const nextVisibleOrderIds = new Set(columns.flatMap((column) => column.orders
-            .filter((order) => matchesBoardFilters(order, nextLabelFilter, nextDeliveryFrom, nextDeliveryTo))
+            .filter((order) => matchesBoardFilters(order, nextLabelFilter, nextDeliveryFrom, nextDeliveryTo, nextFabricFilter))
             .map((order) => order.id)));
         setSelectedOrderIds((current) => {
             const next = new Set([...current].filter((orderIdValue) => nextVisibleOrderIds.has(orderIdValue)));
@@ -560,18 +578,23 @@ export function OrderBoard({
         setDeliveryFrom(nextDeliveryFrom);
         setDeliveryTo(nextDeliveryTo);
         setLabelFilter(nextLabelFilter);
+        setFabricFilter(nextFabricFilter);
     }
 
     function handleDeliveryFromChange(value: string) {
-        applyBoardFilters(labelFilter, value, deliveryTo);
+        applyBoardFilters(labelFilter, value, deliveryTo, fabricFilter);
     }
 
     function handleDeliveryToChange(value: string) {
-        applyBoardFilters(labelFilter, deliveryFrom, value);
+        applyBoardFilters(labelFilter, deliveryFrom, value, fabricFilter);
     }
 
     function handleLabelFilterChange(value: string) {
-        applyBoardFilters(value as LabelFilter, deliveryFrom, deliveryTo);
+        applyBoardFilters(value as LabelFilter, deliveryFrom, deliveryTo, fabricFilter);
+    }
+
+    function handleFabricFilterChange(value: string) {
+        applyBoardFilters(labelFilter, deliveryFrom, deliveryTo, value);
     }
 
     const reportLocalRejection = useCallback((order: BoardOrder, message: string, method: MovementMethod) => {
@@ -896,11 +919,11 @@ export function OrderBoard({
     };
 
     const hasInvalidDeliveryRange = Boolean(deliveryFrom && deliveryTo && deliveryFrom > deliveryTo);
-    const hasLocalFilters = Boolean(deliveryFrom || deliveryTo || labelFilter !== 'all');
+    const hasLocalFilters = Boolean(deliveryFrom || deliveryTo || labelFilter !== 'all' || fabricFilter !== ALL_FABRICS);
     const visibleColumns = useMemo(() => hasLocalFilters ? columns.map((column) => ({
         ...column,
-        orders: column.orders.filter((order) => matchesBoardFilters(order, labelFilter, deliveryFrom, deliveryTo)),
-    })) : columns, [columns, deliveryFrom, deliveryTo, labelFilter, hasLocalFilters]);
+        orders: column.orders.filter((order) => matchesBoardFilters(order, labelFilter, deliveryFrom, deliveryTo, fabricFilter)),
+    })) : columns, [columns, deliveryFrom, deliveryTo, fabricFilter, labelFilter, hasLocalFilters]);
     const selectedOrders = useMemo(() => visibleColumns.flatMap((column) => column.orders.filter((order) => selectedOrderIds.has(order.id))), [selectedOrderIds, visibleColumns]);
     const archivableOrderCount = useMemo(() => selectedOrders.filter((order) => stagesById.get(order.currentStageId)?.code === 'delivered').length, [selectedOrders, stagesById]);
     const cancellationBlockedReason = selectedOrders.some((order) => {
@@ -913,7 +936,29 @@ export function OrderBoard({
     const totalOrderCount = useMemo(() => columns.reduce((count, column) => count + column.orders.length, 0), [columns]);
     const orderCount = useMemo(() => visibleColumns.reduce((count, column) => count + column.orders.length, 0), [visibleColumns]);
     const paymentAmount = canConfirmPayment ? (paymentRequest?.order.totalAmount ?? null) : null;
-    const hasActiveFilters = Boolean(initialSearch.trim() || deliveryFrom || deliveryTo || labelFilter !== 'all');
+    const allFabrics = useMemo(() => {
+        const fabrics = new Map<string, string>();
+        for (const column of columns) {
+            for (const order of column.orders) {
+                for (const fabric of order.fabrics ?? []) fabrics.set(fabric.id, fabric.name);
+            }
+        }
+        return fabrics;
+    }, [columns]);
+    const fabricOptions = useMemo(() => {
+        const fabrics = new Map<string, string>();
+        for (const column of columns) {
+            for (const order of column.orders) {
+                if (!matchesBoardFilters(order, labelFilter, deliveryFrom, deliveryTo, ALL_FABRICS)) continue;
+                for (const fabric of order.fabrics ?? []) fabrics.set(fabric.id, fabric.name);
+            }
+        }
+        const selectedFabric = fabricFilter === ALL_FABRICS ? undefined : allFabrics.get(fabricFilter);
+        if (selectedFabric) fabrics.set(fabricFilter, selectedFabric);
+        return [...fabrics.entries()].map(([value, name]) => ({ value, name })).sort((left, right) => left.name.localeCompare(right.name, 'es'));
+    }, [allFabrics, columns, deliveryFrom, deliveryTo, fabricFilter, labelFilter]);
+    const activeFilterCount = [initialSearch.trim(), deliveryFrom || deliveryTo, labelFilter !== 'all', fabricFilter !== ALL_FABRICS].filter(Boolean).length;
+    const hasActiveFilters = activeFilterCount > 0;
     const dragOverlay = (
         <DragOverlay dropAnimation={null}>
             {activeOrder ? (
@@ -1039,56 +1084,44 @@ export function OrderBoard({
                             selectedOrders={selectedOrders}
                         />
                     ) : null}
-                    <div className="flex flex-wrap items-start gap-2" data-testid="board-filters">
-                        <details className="group/filter relative" open={Boolean(initialSearch)}>
-                            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-xl border border-border bg-card px-3 text-xs font-medium text-foreground outline-none transition-colors hover:border-primary/50 hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 [&::-webkit-details-marker]:hidden lg:min-h-10">
-                                <Search aria-hidden="true" className="size-3.5 text-primary" />
-                                Buscar
-                                <ChevronDown aria-hidden="true" className="size-3.5 text-muted-foreground transition-transform duration-150 group-open/filter:rotate-180 motion-reduce:transition-none" />
-                            </summary>
-                            <form action="/orders" className="absolute left-0 top-full z-20 mt-2 flex w-[min(22rem,calc(100vw-2rem))] gap-2 rounded-xl border border-border bg-card p-3 shadow-lg" method="get" role="search">
-                                <label className="relative min-w-0 flex-1" htmlFor="order-board-search">
-                                    <span className="sr-only">Buscar por cliente, equipo, teléfono o número de pedido</span>
-                                    <Input autoFocus={Boolean(initialSearch)} className="h-9 rounded-lg bg-background pr-2" defaultValue={initialSearch} id="order-board-search" name="search" placeholder="Cliente, equipo, teléfono o PED-000001" />
-                                </label>
-                                <Button className="h-9 shrink-0 rounded-lg px-3" type="submit">Buscar</Button>
-                            </form>
-                        </details>
-                        <details className="group/filter relative">
-                            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-xl border border-border bg-card px-3 text-xs font-medium text-foreground outline-none transition-colors hover:border-primary/50 hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 [&::-webkit-details-marker]:hidden lg:min-h-10">
-                                <CalendarDays aria-hidden="true" className="size-3.5 text-primary" />
-                                Entrega
-                                <ChevronDown aria-hidden="true" className="size-3.5 text-muted-foreground transition-transform duration-150 group-open/filter:rotate-180 motion-reduce:transition-none" />
-                            </summary>
-                            <div className="absolute left-0 top-full z-20 mt-2 grid w-[min(22rem,calc(100vw-2rem))] gap-3 rounded-xl border border-border bg-card p-3 shadow-lg" onPointerDown={(event) => event.stopPropagation()}>
-                                <p className="text-xs font-medium text-foreground">Rango de entrega</p>
-                                <div className="grid gap-3 sm:grid-cols-2">
-                                    <Field className="gap-1">
-                                        <FieldLabel className="text-[11px] text-muted-foreground" htmlFor="delivery-from">Desde</FieldLabel>
-                                        <DatePickerField className="h-9 rounded-lg bg-background font-mono text-xs tabular-nums" id="delivery-from" label="Desde" triggerLabel="Abrir calendario para Desde" max={deliveryTo || undefined} onChange={handleDeliveryFromChange} required={false} value={deliveryFrom} />
-                                    </Field>
-                                    <Field className="gap-1">
-                                        <FieldLabel className="text-[11px] text-muted-foreground" htmlFor="delivery-to">Hasta</FieldLabel>
-                                        <DatePickerField className="h-9 rounded-lg bg-background font-mono text-xs tabular-nums" id="delivery-to" label="Hasta" triggerLabel="Abrir calendario para Hasta" min={deliveryFrom || undefined} onChange={handleDeliveryToChange} required={false} value={deliveryTo} />
-                                    </Field>
-                                </div>
-                                {hasInvalidDeliveryRange ? <p className="text-xs text-error" role="alert">La fecha Desde no puede superar Hasta.</p> : null}
-                            </div>
-                        </details>
-                        <details className="group/filter relative">
-                            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-xl border border-border bg-card px-3 text-xs font-medium text-foreground outline-none transition-colors hover:border-primary/50 hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 [&::-webkit-details-marker]:hidden lg:min-h-10">
-                                <Tag aria-hidden="true" className="size-3.5 text-primary" />
-                                Etiqueta
-                                <ChevronDown aria-hidden="true" className="size-3.5 text-muted-foreground transition-transform duration-150 group-open/filter:rotate-180 motion-reduce:transition-none" />
-                            </summary>
-                            <div className="absolute left-0 top-full z-20 mt-2 w-56 rounded-xl border border-border bg-card p-3 shadow-lg" onPointerDown={(event) => event.stopPropagation()}>
+                    <div className="flex flex-col" data-testid="board-filters" ref={filtersRef}>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <button aria-controls="board-filters-panel" aria-expanded={filtersOpen} className="flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-3 text-xs font-medium text-foreground outline-none transition-colors hover:border-primary/50 hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 lg:min-h-10" onClick={() => setFiltersOpen((current) => !current)} type="button">
+                                <Filter aria-hidden="true" className="size-3.5 text-primary" />
+                                Filtros
+                                {activeFilterCount ? <span className="rounded-full bg-primary px-1.5 py-0.5 font-mono text-[10px] leading-none text-primary-foreground">{activeFilterCount}</span> : null}
+                                <ChevronDown aria-hidden="true" className={`size-3.5 text-muted-foreground transition-transform duration-150 motion-reduce:transition-none ${filtersOpen ? 'rotate-180' : ''}`} />
+                            </button>
+                            {hasActiveFilters ? <Button className="h-11 rounded-xl px-2 text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline lg:h-10" onClick={clearFilters} type="button" variant="ghost">Limpiar filtros</Button> : null}
+                        </div>
+                        <div aria-hidden={!filtersOpen} className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none ${filtersOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`} id="board-filters-panel" inert={!filtersOpen}>
+                            <div className="min-h-0 overflow-hidden">
+                                <div className="mt-3 grid gap-4 rounded-xl border border-border bg-card p-4 shadow-xs md:grid-cols-2 xl:grid-cols-6">
+                                <Field className="gap-1 md:col-span-2">
+                                    <FieldLabel className="text-xs" htmlFor="order-board-search">Buscar</FieldLabel>
+                                    <form action="/orders" className="flex gap-2" method="get" role="search">
+                                        <label className="relative min-w-0 flex-1" htmlFor="order-board-search">
+                                            <span className="sr-only">Buscar por cliente, equipo, teléfono o número de pedido</span>
+                                            <Input autoFocus={Boolean(initialSearch)} className="h-9 rounded-lg bg-background pr-2" defaultValue={initialSearch} id="order-board-search" name="search" placeholder="Cliente, equipo, teléfono o PED-000001" />
+                                        </label>
+                                        <Button className="h-9 shrink-0 rounded-lg px-3" type="submit">Buscar</Button>
+                                    </form>
+                                </Field>
                                 <Field className="gap-1">
-                                    <FieldLabel className="text-xs" htmlFor="board-label-filter">Filtrar pedidos por etiqueta</FieldLabel>
+                                    <FieldLabel className="text-xs" htmlFor="delivery-from">Desde</FieldLabel>
+                                    <DatePickerField className="h-9 rounded-lg bg-background font-mono text-xs tabular-nums" id="delivery-from" label="Desde" triggerLabel="Abrir calendario para Desde" max={deliveryTo || undefined} onChange={handleDeliveryFromChange} required={false} value={deliveryFrom} />
+                                </Field>
+                                <Field className="gap-1">
+                                    <FieldLabel className="text-xs" htmlFor="delivery-to">Hasta</FieldLabel>
+                                    <DatePickerField className="h-9 rounded-lg bg-background font-mono text-xs tabular-nums" id="delivery-to" label="Hasta" triggerLabel="Abrir calendario para Hasta" min={deliveryFrom || undefined} onChange={handleDeliveryToChange} required={false} value={deliveryTo} />
+                                </Field>
+                                <Field className="gap-1">
+                                    <FieldLabel className="text-xs" htmlFor="board-label-filter">Etiqueta</FieldLabel>
                                     <Select onValueChange={handleLabelFilterChange} value={labelFilter}>
-                                        <SelectTrigger className="h-9 rounded-lg bg-background px-3 shadow-none" id="board-label-filter">
+                                        <SelectTrigger aria-label="Filtrar pedidos por etiqueta" className="h-9 min-w-0 rounded-lg bg-background px-3 shadow-none" id="board-label-filter">
                                             <SelectValue placeholder="Todas las etiquetas" />
                                         </SelectTrigger>
-                                        <SelectContent>
+                                        <SelectContent className={selectContentMotionClass}>
                                             <SelectGroup>
                                                 <SelectItem value="all">Todas las etiquetas</SelectItem>
                                                 <SelectItem value="none">Sin etiqueta</SelectItem>
@@ -1101,9 +1134,28 @@ export function OrderBoard({
                                         </SelectContent>
                                     </Select>
                                 </Field>
+                                <Field className="gap-1">
+                                    <FieldLabel className="text-xs" htmlFor="board-fabric-filter">Tela</FieldLabel>
+                                    <Select onValueChange={handleFabricFilterChange} value={fabricFilter}>
+                                        <SelectTrigger aria-label="Filtrar pedidos por tela" className="h-9 min-w-0 rounded-lg bg-background px-3 shadow-none" id="board-fabric-filter">
+                                            <SelectValue placeholder="Todas las telas" />
+                                        </SelectTrigger>
+                                        <SelectContent className={selectContentMotionClass}>
+                                            <SelectGroup>
+                                                <SelectItem value={ALL_FABRICS}>Todas las telas</SelectItem>
+                                                {fabricOptions.map((option) => (
+                                                    <SelectItem key={option.value} value={option.value}>
+                                                        {option.name}
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectGroup>
+                                        </SelectContent>
+                                    </Select>
+                                </Field>
+                                {hasInvalidDeliveryRange ? <p className="text-xs text-error md:col-span-2 xl:col-span-6" role="alert">La fecha Desde no puede superar Hasta.</p> : null}
+                                </div>
                             </div>
-                        </details>
-                        {hasActiveFilters ? <Button className="h-11 rounded-xl px-2 text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline lg:h-10" onClick={clearFilters} type="button" variant="ghost">Limpiar filtros</Button> : null}
+                        </div>
                     </div>
                     <details className="group/label-reference relative w-fit max-w-full">
                         <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-xl border border-border bg-card px-3 text-xs font-medium text-foreground shadow-xs outline-none transition-colors hover:border-primary/50 hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 [&::-webkit-details-marker]:hidden lg:min-h-10">

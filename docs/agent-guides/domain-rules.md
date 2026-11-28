@@ -107,11 +107,14 @@ Campos mínimos:
 - Tipo de pedido: conjunto o prenda individual para históricos compatibles; los pedidos nuevos pueden combinar tipos de renglón.
 - Fecha de pedido y fecha prometida de entrega.
 - Tipo de prenda, cuello, molde, tela y extras desde catálogos.
+- Cada renglón puede llevar un nombre libre opcional de hasta 200 caracteres para distinguirlo dentro del pedido; si falta, se muestra el tipo de renglón o el producto. El nombre se edita en línea y se guarda al salir del campo; no invalida una edición completa pendiente del mismo pedido.
 - Descripción libre.
 - Colección privada de 0 a 3 imágenes de diseño, con una primaria opcional.
 - Monto total manual, monto de seña y estado de seña pagada.
 
 Los catálogos son listas sin precio, organizadas por secciones y productos. Banderas, bolsos y escudos tienen secciones propias y los tres se administran como productos simples por nombre. Las opciones de producto son opcionales y admiten selección simple o múltiple.
+
+El tablero de pedidos filtra por tela según las telas presentes en los pedidos que cumplen los demás filtros. La tela se toma de la opción clásica y de las opciones de catálogo llamadas Tela o Fabric; un pedido coincide si al menos uno de sus renglones usa esa tela.
 
 La matriz de especificaciones del alta manual es:
 

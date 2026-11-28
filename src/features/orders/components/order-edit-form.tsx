@@ -105,7 +105,7 @@ export function OrderEditForm({ action, catalogs, financials, order }: { action:
         </Field>
       </EditSection>
 
-      <OrderLineEditor catalogs={catalogs} initialLines={orderLinesForEdit(order.lines)} />
+      <OrderLineEditor catalogs={catalogs} expectedUpdatedAt={order.updatedAt} initialLines={orderLinesForEdit(order.lines)} key={order.updatedAt} lineNames={order.lines.map((line) => ({ id: line.id, name: line.name }))} orderId={order.id} />
 
       <EditSection hint="Indicaciones que no estén en las opciones." icon={Info} title="Descripción">
         <Field>

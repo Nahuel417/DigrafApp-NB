@@ -30,6 +30,7 @@ export type OrderDetailLine = {
   id: string;
   position: number;
   lineType: Database["public"]["Enums"]["order_line_type"];
+  name: string | null;
   productId: string | null;
   productName: string;
   quantity: number;
@@ -132,7 +133,7 @@ export async function getOrderDetail(orderId: string): Promise<OrderDetailData |
     supabase.from("order_financials").select("total_amount, deposit_amount, deposit_paid").eq("order_id", orderId).single(),
     supabase.from("order_payments").select("id").eq("order_id", orderId).is("reversed_at", null).maybeSingle(),
     supabase.from("order_catalog_items").select("id, selection_key, catalog_kind, garment_layer, item_name, catalog_item_id").eq("order_id", orderId),
-    supabase.from("order_lines").select("id, position, line_type, product_id, product_name_snapshot, quantity, color, configuration, order_line_shields(shield_product_id, shield_name_snapshot)").eq("order_id", orderId).order("position"),
+    supabase.from("order_lines").select("id, position, line_type, name, product_id, product_name_snapshot, quantity, color, configuration, order_line_shields(shield_product_id, shield_name_snapshot)").eq("order_id", orderId).order("position"),
     getOrderFormCatalogs(),
   ]);
   const catalogs: OrderDetailCatalogs = formCatalogs ?? { garments: [], flags: [], bags: [], shields: [], necklines: [], upperPatterns: [], lowerPatterns: [], fabrics: [], extras: [] };
@@ -148,6 +149,7 @@ export async function getOrderDetail(orderId: string): Promise<OrderDetailData |
         id: line.id,
         position: line.position,
         lineType: line.line_type,
+        name: line.name,
         productId: line.product_id,
         quantity: line.quantity,
         color: line.color,

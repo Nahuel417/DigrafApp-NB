@@ -19,6 +19,7 @@ export type LegacyLineOptions = {
 export type OrderLineInput = {
   position: number;
   line_type: OrderLineType;
+  name?: string | null;
   product_id?: string;
   quantity: number;
   color?: string | null;
